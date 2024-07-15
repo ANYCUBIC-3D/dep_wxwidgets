@@ -17,8 +17,8 @@
 #include "wx/control.h"
 #include "wx/webview.h"
 
-interface ICoreWebView2WebResourceRequest;
-interface ICoreWebView2WebResourceResponse;
+struct ICoreWebView2WebResourceRequest;
+struct ICoreWebView2WebResourceResponse;
 
 class wxWebViewEdgeImpl;
 
