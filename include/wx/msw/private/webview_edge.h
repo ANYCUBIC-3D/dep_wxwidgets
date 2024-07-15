@@ -43,6 +43,8 @@ public:
     ~wxWebViewEdgeImpl();
 
     bool Create();
+    bool ConfigEdge(const EdgeConfig& config);
+
 
     wxWebViewEdge* m_ctrl;
 
@@ -69,6 +71,7 @@ public:
     EventRegistrationToken m_contentLoadingToken = { };
     EventRegistrationToken m_containsFullScreenElementChangedToken = { };
     EventRegistrationToken m_webMessageReceivedToken = { };
+    EventRegistrationToken m_webResourceRequestedToken = {};
 
     // WebView Event handlers
     HRESULT OnNavigationStarting(ICoreWebView2* sender, ICoreWebView2NavigationStartingEventArgs* args);
@@ -88,6 +91,20 @@ public:
     int m_historyPosition;
     bool m_historyLoadingFromList;
     bool m_historyEnabled;
+
+
+    std::wstring m_profile;
+
+    std::wstring m_downloaddir;
+
+    std::wstring m_scheme;
+    std::wstring m_allows;
+
+    std::vector<std::wstring> m_filter_domains;
+    std::function<bool(const wchar_t *url, ///< 当前请求url
+                           ICoreWebView2WebResourceRequest *request,
+                           ICoreWebView2WebResourceResponse **response)> m_requested_filter;
+
 
     void UpdateBounds();
 

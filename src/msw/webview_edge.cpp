@@ -34,6 +34,9 @@ using namespace Microsoft::WRL;
 #include <wx/msw/wrl/event.h>
 #endif // !__VISUALC__
 
+#include <memory>
+
+
 wxIMPLEMENT_DYNAMIC_CLASS(wxWebViewEdge, wxWebView);
 
 #define WX_ERROR2_CASE(error, wxerror) \
@@ -90,8 +93,10 @@ bool wxWebViewEdgeImpl::Create()
     m_historyLoadingFromList = false;
     m_historyEnabled = true;
     m_historyPosition = -1;
-
-    wxString userDataPath = wxStandardPaths::Get().GetUserLocalDataDir();
+     wxString userDataPath = wxStandardPaths::Get().GetUserLocalDataDir();
+    if(!m_profile.empty())   {
+       userDataPath = m_profile;
+    }
 #ifdef __VISUALC__
     auto options =
         Make<CoreWebView2EnvironmentOptions>();
@@ -100,6 +105,32 @@ bool wxWebViewEdgeImpl::Create()
         options->put_AdditionalBrowserArguments(
             wxString::Format("--user-agent=\"%s\"", m_customUserAgent).wc_str());
 #endif
+
+if (!m_scheme.empty() && !m_allows.empty()) {
+    //! [CoreWebView2CustomSchemeRegistration]
+    Microsoft::WRL::ComPtr<ICoreWebView2EnvironmentOptions4> options4;
+    if (options.As(&options4) == S_OK) {
+
+      std::vector<const WCHAR *> allowedOrigins;
+      allowedOrigins.push_back(m_allows.c_str());
+
+
+      auto customSchemeRegistration2 =
+          Microsoft::WRL::Make<CoreWebView2CustomSchemeRegistration>(
+              m_scheme.c_str());
+      customSchemeRegistration2->put_TreatAsSecure(TRUE);
+      customSchemeRegistration2->SetAllowedOrigins(allowedOrigins.size(),
+                                                   allowedOrigins.data());
+      customSchemeRegistration2->put_HasAuthorityComponent(TRUE);
+
+      ICoreWebView2CustomSchemeRegistration *registrations[] = {
+          customSchemeRegistration2.Get()};
+      options4->SetCustomSchemeRegistrations(
+          ARRAYSIZE(registrations),
+          static_cast<ICoreWebView2CustomSchemeRegistration **>(registrations));
+    }
+    //! [CoreWebView2CustomSchemeRegistration]
+  }
 
     HRESULT hr = wxCreateCoreWebView2EnvironmentWithOptions(
         ms_browserExecutableDir.wc_str(),
@@ -119,6 +150,47 @@ bool wxWebViewEdgeImpl::Create()
     else
         return true;
 }
+
+ bool wxWebViewEdgeImpl::ConfigEdge(const EdgeConfig& config){
+    if(config.profile!=nullptr){
+        // profile configure
+        m_profile = config.profile;
+    }
+
+    if(config.downloaddir!=nullptr){
+        // download directory configure
+        m_downloaddir = config.downloaddir;
+    }
+
+    if(config.scheme!=nullptr&&config.allows!=nullptr){
+        // coustem scheme and allows configure
+        m_scheme = config.scheme;
+        m_allows = config.allows;
+    }
+
+    if(config.requested_filter!=nullptr && config.filter_domains!=nullptr){
+        // initialize the filter configure
+        for(auto begin=config.filter_domains;*begin!='\0';){
+            auto itr = wcsrchr(const_cast<wchar_t*>( begin),';');
+            if(itr!=nullptr && std::distance<const wchar_t*>(begin,itr)>1){
+                m_filter_domains.push_back(std::wstring(begin,std::distance<const wchar_t*>(begin,itr)));
+                begin = itr+1;
+                continue;
+            }
+            m_filter_domains.push_back(begin);
+            break;
+        }
+
+        void*ctx = config.context;
+        auto call = config.requested_filter;
+        m_requested_filter=[call,ctx](const wchar_t *url, ///< 当前请求url
+                           ICoreWebView2WebResourceRequest *request,
+                           ICoreWebView2WebResourceResponse **response){
+                  return  call(ctx,url,request,response);
+        };
+    }
+    return true;
+ }
 
 HRESULT wxWebViewEdgeImpl::OnEnvironmentCreated(
     HRESULT WXUNUSED(result), ICoreWebView2Environment* environment)
@@ -430,6 +502,62 @@ HRESULT wxWebViewEdgeImpl::OnWebViewCreated(HRESULT result, ICoreWebView2Control
         m_ctrl->EnableAccessToDevTools(m_pendingAccessToDevToolsEnabled == 1);
         m_pendingContextMenuEnabled = -1;
     }
+    if(!m_scheme.empty()){
+        auto hresult = m_webView->AddWebResourceRequestedFilter(
+           (m_scheme+ L"*").c_str(), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+        assert(SUCCEEDED(hresult));
+    }
+
+    if (!m_filter_domains.empty()&&m_requested_filter) {
+        for (auto domain : m_filter_domains) {
+            auto hresult = m_webView->AddWebResourceRequestedFilter(
+                (L"*://" + domain + L"/*").c_str(),
+                COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+            assert(SUCCEEDED(hresult));
+        }
+
+        auto hresult = m_webView->add_WebResourceRequested(
+            Callback<ICoreWebView2WebResourceRequestedEventHandler>(
+                [this](ICoreWebView2 *,
+                    ICoreWebView2WebResourceRequestedEventArgs *args) {
+                    wxCOMPtr<ICoreWebView2WebResourceRequest> request;
+                    wxCOMPtr<ICoreWebView2WebResourceResponse> response;
+
+
+
+                    #define CHECK_FAILURE(expr) wxCHECK_MSG(SUCCEEDED(expr),  S_OK,"failed")
+
+                    args->get_Request(&request);
+
+
+                    std::wstring strUrl;
+                     PWSTR uri;
+                    if(SUCCEEDED( request->get_Uri(&uri))){
+                        strUrl = uri;
+                        CoTaskMemFree(uri);
+                    }
+
+
+                    auto ret = m_requested_filter(strUrl.c_str(),request.get(), &response);
+                    if(!ret){
+                        wxCOMPtr<ICoreWebView2Environment> environment;
+                        wxCOMPtr<ICoreWebView2_2> webview2;
+                        CHECK_FAILURE(m_webView->QueryInterface(IID_PPV_ARGS(&webview2)));
+                        CHECK_FAILURE(webview2->get_Environment(&environment));
+                        CHECK_FAILURE(environment->CreateWebResourceResponse(
+                                                nullptr, 403 /*NoContent*/, L"Blocked", L"Content-Type: image/jpeg",
+                                                &response));
+                    }
+                    if(response){
+                      CHECK_FAILURE(args->put_Response(response.get()));
+                    }
+                    return S_OK;
+                    #undef CHECK_FAILURE
+                })
+                .Get(),
+            &m_webResourceRequestedToken);
+        assert(SUCCEEDED(hresult));
+    }
 
     wxCOMPtr<ICoreWebView2Settings> settings(GetSettings());
     if (settings)
@@ -514,7 +642,9 @@ wxWebViewEdge::~wxWebViewEdge()
         topLevelParent->Unbind(wxEVT_ICONIZE, &wxWebViewEdge::OnTopLevelParentIconized, this);
     delete m_impl;
 }
-
+bool wxWebViewEdge::ConfigEdge(const EdgeConfig& config){
+    return m_impl->ConfigEdge(config);
+}
 bool wxWebViewEdge::Create(wxWindow* parent,
     wxWindowID id,
     const wxString& url,

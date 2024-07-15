@@ -17,7 +17,24 @@
 #include "wx/control.h"
 #include "wx/webview.h"
 
+interface ICoreWebView2WebResourceRequest;
+interface ICoreWebView2WebResourceResponse;
+
 class wxWebViewEdgeImpl;
+
+struct EdgeConfig {
+  const wchar_t *downloaddir; ///< 自定义下载位置
+  const wchar_t *profile;     ///< 用户配置目录
+  const wchar_t *scheme;      ///< 自定schme处理(eg:https)
+  const wchar_t *allows;      ///< 自定义schme可信域名(eg:*.example.com)
+  const wchar_t *
+      filter_domains; ///< 请求过滤完整域名,分号';'分割(eg:example.com;baidu.com)
+  bool (*requested_filter)(void *context,   ///< 请求上下文
+                           const wchar_t *url, ///< 当前请求url
+                           ICoreWebView2WebResourceRequest *request,
+                           ICoreWebView2WebResourceResponse **response);
+  void *context; ///< requested_filter context
+};
 
 class WXDLLIMPEXP_WEBVIEW wxWebViewEdge : public wxWebView
 {
@@ -34,6 +51,8 @@ public:
         const wxString& name = wxWebViewNameStr);
 
     ~wxWebViewEdge();
+
+    bool ConfigEdge(const EdgeConfig& config);
 
     bool Create(wxWindow* parent,
         wxWindowID id,
