@@ -107,26 +107,22 @@ bool wxWebViewEdgeImpl::Create()
 #endif
 
 if (!m_scheme.empty() && !m_allows.empty()) {
-    //! [CoreWebView2CustomSchemeRegistration]
+     //! [CoreWebView2CustomSchemeRegistration]
     Microsoft::WRL::ComPtr<ICoreWebView2EnvironmentOptions4> options4;
     if (options.As(&options4) == S_OK) {
 
-      std::vector<const WCHAR *> allowedOrigins;
-      allowedOrigins.push_back(m_allows.c_str());
-
+      const WCHAR* allowedOrigins[1] = {m_allows.c_str()};
 
       auto customSchemeRegistration2 =
-          Microsoft::WRL::Make<CoreWebView2CustomSchemeRegistration>(
-              m_scheme.c_str());
+          Microsoft::WRL::Make<CoreWebView2CustomSchemeRegistration>( m_scheme.c_str());
       customSchemeRegistration2->put_TreatAsSecure(TRUE);
-      customSchemeRegistration2->SetAllowedOrigins(allowedOrigins.size(),
-                                                   allowedOrigins.data());
+      customSchemeRegistration2->SetAllowedOrigins(1, allowedOrigins);
       customSchemeRegistration2->put_HasAuthorityComponent(TRUE);
 
       ICoreWebView2CustomSchemeRegistration *registrations[] = {
           customSchemeRegistration2.Get()};
       options4->SetCustomSchemeRegistrations(
-          ARRAYSIZE(registrations),
+          1,
           static_cast<ICoreWebView2CustomSchemeRegistration **>(registrations));
     }
     //! [CoreWebView2CustomSchemeRegistration]
