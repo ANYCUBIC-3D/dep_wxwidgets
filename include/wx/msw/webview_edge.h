@@ -19,7 +19,7 @@
 
 struct ICoreWebView2WebResourceRequest;
 struct ICoreWebView2WebResourceResponse;
-
+struct ICoreWebView2;
 class wxWebViewEdgeImpl;
 
 struct EdgeConfig {
