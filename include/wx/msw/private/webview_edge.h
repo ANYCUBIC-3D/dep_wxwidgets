@@ -104,7 +104,7 @@ public:
     std::function<bool(const wchar_t *url, ///< 当前请求url
                            ICoreWebView2WebResourceRequest *request,
                            ICoreWebView2WebResourceResponse **response)> m_requested_filter;
-
+    std::function < void(ICoreWebView2 *webview)> m_inject;
 
     void UpdateBounds();
 

@@ -33,7 +33,8 @@ struct EdgeConfig {
                            const wchar_t *url, ///< 当前请求url
                            ICoreWebView2WebResourceRequest *request,
                            ICoreWebView2WebResourceResponse **response);
-  void *context; ///< requested_filter context
+  void (*inject)(void*context, ICoreWebView2* webview); // 注入回调
+  void *context; ///< requested_filter and inject context
 };
 
 class WXDLLIMPEXP_WEBVIEW wxWebViewEdge : public wxWebView

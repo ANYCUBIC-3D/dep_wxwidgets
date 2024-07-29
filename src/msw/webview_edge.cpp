@@ -184,6 +184,10 @@ if (!m_scheme.empty() && !m_allows.empty()) {
                            ICoreWebView2WebResourceResponse **response){
                   return  call(ctx,url,request,response);
         };
+        auto inject = config.inject;
+        m_inject = [inject,ctx](ICoreWebView2 *webview) {
+            return inject(ctx,webview);
+        };
     }
     return true;
  }
@@ -452,6 +456,9 @@ HRESULT wxWebViewEdgeImpl::OnWebViewCreated(HRESULT result, ICoreWebView2Control
     m_initialized = true;
     UpdateBounds();
     m_webViewController->put_IsVisible(true);
+    // add host objects
+    m_inject(m_webView);
+    // end add host objects
 
     // Connect and handle the various WebView events
     m_webView->add_NavigationStarting(
