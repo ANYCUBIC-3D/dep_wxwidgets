@@ -192,8 +192,6 @@ if (!m_scheme.empty() && !m_allows.empty()) {
         m_inject = [inject,ctx](ICoreWebView2 *webview) {
             return inject(ctx,webview);
         };
-    }else{
-      m_inject = [](ICoreWebView2 *webview) {};
     }
     return true;
  }
@@ -463,7 +461,9 @@ HRESULT wxWebViewEdgeImpl::OnWebViewCreated(HRESULT result, ICoreWebView2Control
     UpdateBounds();
     m_webViewController->put_IsVisible(true);
     // add host objects
-    m_inject(m_webView);
+    if(m_inject){
+        m_inject(m_webView);
+    }
     // end add host objects
 
     // Connect and handle the various WebView events
