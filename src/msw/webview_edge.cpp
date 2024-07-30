@@ -184,10 +184,16 @@ if (!m_scheme.empty() && !m_allows.empty()) {
                            ICoreWebView2WebResourceResponse **response){
                   return  call(ctx,url,request,response);
         };
+       
+    }
+    if(config.inject!=nullptr){
+        void*ctx = config.context;
         auto inject = config.inject;
         m_inject = [inject,ctx](ICoreWebView2 *webview) {
             return inject(ctx,webview);
         };
+    }else{
+      m_inject = [](ICoreWebView2 *webview) {};
     }
     return true;
  }
