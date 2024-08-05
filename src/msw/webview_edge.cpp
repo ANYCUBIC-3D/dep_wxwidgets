@@ -167,7 +167,7 @@ if (!m_scheme.empty() && !m_allows.empty()) {
     if(config.requested_filter!=nullptr && config.filter_domains!=nullptr){
         // initialize the filter configure
         for(auto begin=config.filter_domains;*begin!='\0';){
-            auto itr = wcsrchr(const_cast<wchar_t*>( begin),';');
+            auto itr = wcschr(const_cast<wchar_t*>( begin),';');
             if(itr!=nullptr && std::distance<const wchar_t*>(begin,itr)>1){
                 m_filter_domains.push_back(std::wstring(begin,std::distance<const wchar_t*>(begin,itr)));
                 begin = itr+1;
