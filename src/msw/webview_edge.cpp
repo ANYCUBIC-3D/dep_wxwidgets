@@ -13,7 +13,6 @@
 #include "wx/msw/webview_edge.h"
 
 #if wxUSE_WEBVIEW && wxUSE_WEBVIEW_EDGE
-
 #include "wx/filename.h"
 #include "wx/module.h"
 #include "wx/log.h"
@@ -181,8 +180,9 @@ if (!m_scheme.empty() && !m_allows.empty()) {
         auto call = config.requested_filter;
         m_requested_filter=[call,ctx](const wchar_t *url, ///< 当前请求url
                            ICoreWebView2WebResourceRequest *request,
-                           ICoreWebView2WebResourceResponse **response){
-                  return  call(ctx,url,request,response);
+                           ICoreWebView2WebResourceResponse**response,
+                           IStream **stream){
+                  return  call(ctx,url,request,response,stream);
         };
        
     }
@@ -531,10 +531,9 @@ HRESULT wxWebViewEdgeImpl::OnWebViewCreated(HRESULT result, ICoreWebView2Control
                     ICoreWebView2WebResourceRequestedEventArgs *args) {
                     wxCOMPtr<ICoreWebView2WebResourceRequest> request;
                     wxCOMPtr<ICoreWebView2WebResourceResponse> response;
+                    wxCOMPtr<IStream>                          responseStream;
 
-
-
-                    #define CHECK_FAILURE(expr) wxCHECK_MSG(SUCCEEDED(expr),  S_OK,"failed")
+#define CHECK_FAILURE(expr) wxCHECK_MSG(SUCCEEDED(expr),  S_OK,"failed")
 
                     args->get_Request(&request);
 
@@ -545,23 +544,24 @@ HRESULT wxWebViewEdgeImpl::OnWebViewCreated(HRESULT result, ICoreWebView2Control
                         strUrl = uri;
                         CoTaskMemFree(uri);
                     }
+                    int32_t statusCode = 200;
+                    wxString content;
 
-
-                    auto ret = m_requested_filter(strUrl.c_str(),request.get(), &response);
+                    auto ret = m_requested_filter(strUrl.c_str(),request.get(),&response, &responseStream);
+                    wxCOMPtr<ICoreWebView2Environment> environment;
+                    wxCOMPtr<ICoreWebView2_2> webview2;
+                    CHECK_FAILURE(m_webView->QueryInterface(IID_PPV_ARGS(&webview2)));
+                    CHECK_FAILURE(webview2->get_Environment(&environment));
                     if(!ret){
-                        wxCOMPtr<ICoreWebView2Environment> environment;
-                        wxCOMPtr<ICoreWebView2_2> webview2;
-                        CHECK_FAILURE(m_webView->QueryInterface(IID_PPV_ARGS(&webview2)));
-                        CHECK_FAILURE(webview2->get_Environment(&environment));
                         CHECK_FAILURE(environment->CreateWebResourceResponse(
-                                                nullptr, 403 /*NoContent*/, L"Blocked", L"Content-Type: image/jpeg",
+                                                nullptr, 403 , L"Blocked", L"Content-Type: text/plain",
                                                 &response));
                     }
                     if(response){
                       CHECK_FAILURE(args->put_Response(response.get()));
                     }
                     return S_OK;
-                    #undef CHECK_FAILURE
+#undef CHECK_FAILURE
                 })
                 .Get(),
             &m_webResourceRequestedToken);

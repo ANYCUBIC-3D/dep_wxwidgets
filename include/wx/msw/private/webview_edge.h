@@ -103,7 +103,8 @@ public:
     std::vector<std::wstring> m_filter_domains;
     std::function<bool(const wchar_t *url, ///< 当前请求url
                            ICoreWebView2WebResourceRequest *request,
-                           ICoreWebView2WebResourceResponse **response)> m_requested_filter;
+                           ICoreWebView2WebResourceResponse**response,
+                           IStream **stream)> m_requested_filter;
     std::function < void(ICoreWebView2 *webview)> m_inject;
 
     void UpdateBounds();

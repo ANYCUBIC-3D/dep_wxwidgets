@@ -19,6 +19,7 @@
 
 struct ICoreWebView2WebResourceRequest;
 struct ICoreWebView2WebResourceResponse;
+struct IStream;
 struct ICoreWebView2;
 class wxWebViewEdgeImpl;
 
@@ -32,7 +33,8 @@ struct EdgeConfig {
   bool (*requested_filter)(void *context,   ///< 请求上下文
                            const wchar_t *url, ///< 当前请求url
                            ICoreWebView2WebResourceRequest *request,
-                           ICoreWebView2WebResourceResponse **response);
+                           ICoreWebView2WebResourceResponse**response,
+                           IStream **stream);
   void (*inject)(void*context, ICoreWebView2* webview); // 注入回调
   void *context; ///< requested_filter and inject context
 };
